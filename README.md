@@ -3,9 +3,9 @@
 > **說出口就翻譯、按一下就學會、開一房就對戰。**  
 > 結合「即時多國語音翻譯」、「翻譯即學習（多鄰國式口說評分與闖關）」與「多人即時搶答競技（Kahoot 式房間對戰）」的跨平台 Web / PWA 語言學習軟體。
 
-[![Next.js](https://img.shields.io/badge/Next.js-15_App_Router-000000?logo=nextdotjs)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%7C%20DB%20%7C%20Realtime-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket%20%2B%20REST-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-Zero%20Config%20DB-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Gemini API](https://img.shields.io/badge/Google_Gemini-Translation%20%26%20Audio-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Mobile%20Ready-5A0FC8)](https://web.dev/progressive-web-apps/)
 
@@ -57,53 +57,64 @@ flowchart LR
 
 ---
 
-## 技術棧總覽
+## 快速啟動（零設定、免 API Key 即可跑）
 
-| 層級 | 採用技術 | 選用原因 |
-| :--- | :--- | :--- |
-| **前端與 PWA** | Next.js 15 (App Router, TypeScript), Tailwind CSS, Framer Motion, Serwist | 全端整合、天然支援 PWA 安裝與 HTTPS 麥克風權限、動畫流暢 |
-| **後端 API** | Next.js Route Handlers (Serverless API) | 保護 AI API Key 不外洩、實作快取與 Rate Limiting |
-| **資料庫與認證** | Supabase (PostgreSQL + Auth) | 內建 Google / Email 登入、關聯式資料庫與 RLS 資料隔離 |
-| **即時對戰通訊** | Supabase Realtime (Broadcast & Presence) | 免自架 WebSocket 伺服器、免免費伺服器休眠問題、秒級同步房間狀態 |
-| **語音 I/O** | Web Speech API (`SpeechRecognition` / `speechSynthesis`) + `MediaRecorder` | 零費用、低延遲，支援音訊錄製備援 |
-| **翻譯與 AI 評分** | Google Gemini API (`gemini-2.5-flash`) + PostgreSQL 翻譯快取 | 免費額度充裕、翻譯語境精準、原生支援音訊多模態發音評測與 JSON 出題 |
-| **部署平台** | Vercel (Free Tier) | 自動 HTTPS、CI/CD 推送即部署 |
+### Windows 一鍵啟動
+直接雙擊資料夾內的 **`start.bat`**，會自動建立環境並打開瀏覽器 `http://localhost:8787`！
+
+### 終端機手動啟動
+```bash
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+打開瀏覽器前往 `http://localhost:8787`（同 Wi-Fi 的手機也可使用終端機印出的區域網路 IP 連線加入 Kahoot 房間）。
+
+> **選配升級（免費）**：複製 `.env.example` 為 `.env` 並填入免費申請的 `GEMINI_API_KEY`，即可解鎖 **Gemini 2.5 Flash 語境翻譯、自動假名/音標解析與多模態 AI 音訊發音精評**！
 
 ---
 
-## 預計專案目錄結構
+## 技術棧總覽
+
+| 層級 | 本機可執行 MVP 實作 | 雲端擴展選項（見 `docs/SPEC.md`） |
+| :--- | :--- | :--- |
+| **前端與 PWA** | HTML5 + Tailwind CSS + Vanilla ES6 + PWA (`manifest.json` / `sw.js`) | Next.js 15 App Router + Vercel |
+| **後端與即時通訊** | **Python FastAPI + Native WebSocket**（房主大螢幕與多玩家即時同步） | Supabase Realtime |
+| **資料庫** | **SQLite (`voxlingo.db`)** 零設定本機持久化 + 翻譯快取表 | Supabase PostgreSQL + RLS |
+| **語音 I/O** | Web Speech API (`SpeechRecognition` / `speechSynthesis`) + `MediaRecorder` | 同左（支援無麥克風降級模式） |
+| **翻譯與 AI 評分** | **Google Gemini 2.5 Flash API**（選填 Key）+ 免費 **MyMemory API** 自動降級 + SQLite 快取 | 同左 |
+
+---
+
+## 專案目錄結構
 
 ```text
 voxlingo/
-├── README.md                   # 專案總覽（本文件）
+├── app.py                      # FastAPI 主程式（REST API + WebSocket + 靜態 PWA）
+├── start.bat                   # Windows 一鍵啟動腳本
+├── requirements.txt            # Python 套件清單
+├── .env.example                # 環境變數範本（選填免費 GEMINI_API_KEY）
+├── backend/
+│   ├── database.py             # SQLite Schema、種子題庫與 XP/連勝管理
+│   ├── services.py             # 翻譯快取、Gemini/MyMemory 引擎與雙軌發音評分
+│   └── arena.py                # Kahoot 6 碼房間狀態機、計分公式與 WebSocket 廣播
+├── static/
+│   ├── index.html              # 遊戲化 4 分頁主介面（翻譯 / 句庫 / 口說 / 競技場）
+│   ├── app.js                  # 語音辨識、即時字幕、雙軌評分與即時對戰前端邏輯
+│   ├── styles.css              # 多鄰國 × Kahoot 立體按鈕與聲波動畫樣式
+│   ├── manifest.json           # PWA 設定檔
+│   ├── sw.js                   # Service Worker
+│   └── icon.svg                # VoxLingo 品牌向量圖示
 ├── docs/
 │   └── SPEC.md                 # 完整軟體需求與系統架構規格書
-├── public/
-│   ├── manifest.json           # PWA 設定檔
-│   └── icons/                  # PWA 各尺寸圖示
-├── src/
-│   ├── app/
-│   │   ├── page.tsx            # 首頁 / 即時語音翻譯主畫面
-│   │   ├── library/            # 個人句庫與「翻譯即學習」管理
-│   │   ├── practice/           # 多鄰國式單人複習與口說發音評分
-│   │   ├── arena/              # Kahoot 對戰大廳、建立房間與即時競技場
-│   │   └── api/
-│   │       ├── translate/      # 翻譯與快取 API
-│   │       ├── speech-eval/    # Gemini 音訊發音精評 API
-│   │       ├── phrases/        # 收藏句庫與自動生題 API
-│   │       └── rooms/          # 對戰房間建立、狀態推進與結算 API
-│   ├── components/             # UI 元件（聲波視覺化、答題卡片、排行榜等）
-│   ├── hooks/                  # useSpeechRecognition, useTTS, useRoomRealtime
-│   └── lib/                    # Supabase client, Gemini client, 計分與降級工具
-└── supabase/
-    └── migrations/             # PostgreSQL Schema 與 RLS SQL 腳本
+└── README.md                   # 專案總覽（本文件）
 ```
 
 ---
 
 ## 文件導覽
 
-完整產品需求、使用者權限矩陣、系統架構圖、資料庫 ER 圖、API 契約、Realtime 事件規格、防呆策略與 6 週 MVP 開發排程，請參閱：
+完整產品需求、使用者權限矩陣、系統架構圖、資料庫 ER 圖、API 契約、Realtime 事件規格、防呆策略與開發排程，請參閱：
 
 - **[完整系統規格書 (`docs/SPEC.md`)](./docs/SPEC.md)**
 
@@ -112,12 +123,11 @@ voxlingo/
 ## 開發狀態
 
 - [x] 產品需求訪談與核心閉環定義
-- [x] 技術架構選型與零元成本方案評估
 - [x] 完整系統規格書撰寫 (`docs/SPEC.md`)
-- [ ] Phase 1：基礎框架、PWA 與雙模式語音翻譯器
-- [ ] Phase 2：帳號系統、翻譯即學習句庫與雙軌發音評分
-- [ ] Phase 3：Kahoot 即時房間對戰與排行榜
-- [ ] Phase 4：跨裝置相容性驗證與公開部署
+- [x] Phase 1：FastAPI + SQLite + PWA 框架與雙模式語音翻譯器（Push-to-Talk + 即時串流字幕）
+- [x] Phase 2：混合帳號系統、翻譯即學習句庫與雙軌發音評分（含無麥降級模式）
+- [x] Phase 3：Kahoot 即時 WebSocket 房間對戰、即時統計圖表與前三名頒獎台
+- [ ] Phase 4：雲端公開部署（Vercel / Render + Supabase）與行動端實機優化
 
 ---
 

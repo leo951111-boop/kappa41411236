@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#22C55E" />
+  <title>VoxLingo 聲譯競學 — 語音翻譯 × 口說學習 × 即時對戰</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b-2 border-slate-100">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <button onclick="switchTab('translate')" class="flex items-center gap-2.5 text-left group">
+        <img src="/static/icon.svg" alt="VoxLingo" class="w-9 h-9 rounded-xl shadow-sm group-hover:scale-105 transition" />
+        <div>
+          <div class="font-brand text-xl font-bold leading-none bg-gradient-to-r from-emerald-500 to-violet-600 bg-clip-text text-transparent">
+            VoxLingo
+          </div>
+          <div class="text-[11px] font-bold text-slate-400 tracking-wider">聲譯競學</div>
+        </div>
+      </button>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+        <button data-nav="translate" onclick="switchTab('translate')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition">
+          🎙️ 語音翻譯
+        </button>
+        <button data-nav="library" onclick="switchTab('library')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition">
+          📚 個人句庫
+        </button>
+        <button data-nav="practice" onclick="switchTab('practice')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition">
+          🦉 口說練習
+        </button>
+        <button data-nav="arena" onclick="switchTab('arena')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition">
+          🏆 競技場
+        </button>
+      </nav>
+
+      <!-- Right Status Pills -->
+      <div class="flex items-center gap-2">
+        <!-- Mute-Friendly Fallback Switch -->
+        <button id="muteToggleBtn" onclick="toggleMuteMode()" title="無麥克風降級模式：開啟後口說題將自動改為聽力/文字選擇題"
+          class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border-2 border-slate-200 bg-white text-slate-600 hover:border-violet-300 transition">
+          <span id="muteToggleIcon">🎤</span>
+          <span class="hidden sm:inline" id="muteToggleText">語音開啟</span>
+        </button>
+
+        <!-- Streak & XP -->
+        <div id="userStatsPill" class="hidden sm:flex items-center gap-2 bg-amber-50 border-2 border-amber-200 px-3 py-1 rounded-xl text-xs font-black text-amber-700">
+          <span>🔥 <span id="headerStreak">0</span></span>
+          <span class="text-amber-300">|</span>
+          <span>⚡ <span id="headerXp">0</span> XP</span>
+        </div>
+
+        <!-- Account Button -->
+        <button id="accountBtn" onclick="openAuthModal()"
+          class="btn-3d btn-slate px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span id="accountAvatar">👤</span>
+          <span id="accountName" class="max-w-[78px] truncate">遊客登入</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-6">
+
+    <!-- ==================== TAB 1: VOICE TRANSLATOR ==================== -->
+    <section id="tab-translate" class="tab-panel space-y-5">
+      <!-- Top Mode Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-3xl border-2 border-slate-100 shadow-sm">
+        <div class="flex items-center gap-2 flex-wrap">
+          <select id="srcLang" class="bg-slate-50 border-2 border-slate-200 rounded-2xl px-3 py-2 font-bold text-sm focus:border-emerald-500 outline-none"></select>
+          <button onclick="swapLanguages()" title="互換語言" class="btn-3d btn-slate w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-lg">
+            ⇄
+          </button>
+          <select id="tgtLang" class="bg-emerald-50 border-2 border-emerald-200 text-emerald-800 rounded-2xl px-3 py-2 font-bold text-sm focus:border-emerald-500 outline-none"></select>
+        </div>
+
+        <!-- PTT vs Live Streaming Switch -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-2xl">
+          <button id="modePttBtn" onclick="setTranslateMode('ptt')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-emerald-600 shadow-sm transition">
+            🎙️ 按住說話
+          </button>
+          <button id="modeStreamBtn" onclick="setTranslateMode('stream')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-500 transition">
+            📡 即時串流字幕
+          </button>
+        </div>
+      </div>
+
+      <!-- Translator Core Grid -->
+      <div class="grid md:grid-cols-2 gap-5">
+        <!-- Input Panel -->
+        <div class="bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">輸入 / 語音辨識原文</span>
+              <button onclick="clearTranslator()" class="text-xs font-bold text-slate-400 hover:text-slate-600">清空</button>
+            </div>
+            <textarea id="sourceInput" rows="4"
+              placeholder="點下方麥克風說話，或直接輸入想翻譯的句子..."
+              class="w-full resize-none rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 focus:bg-white p-4 text-lg font-medium outline-none transition"></textarea>
+            <div id="interimBadge" class="hidden text-xs font-bold text-violet-600 bg-violet-50 border border-violet-200 px-3 py-1.5 rounded-xl">
+              即時聆聽中：<span id="interimText">...</span>
+            </div>
+          </div>
+
+          <!-- Quick Demo Chips -->
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-xs font-bold text-slate-400 mr-1 self-center">試試看：</span>
+            <button onclick="fillSample('請問這附近有推薦的拉麵店嗎？')" class="text-xs font-bold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-full transition">拉麵店推薦</button>
+            <button onclick="fillSample('不好意思，我可以點一杯冰美式外帶嗎？')" class="text-xs font-bold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-full transition">點冰美式</button>
+            <button onclick="fillSample('這個多少錢？請問可以刷卡嗎？')" class="text-xs font-bold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-full transition">問價刷卡</button>
+          </div>
+
+          <!-- Big Mic + Translate Actions -->
+          <div class="flex items-center gap-3 pt-1">
+            <button id="micActionBtn" onclick="toggleVoiceTranslate()"
+              class="relative btn-3d btn-emerald flex-1 py-3.5 px-5 rounded-2xl font-black text-base flex items-center justify-center gap-3">
+              <span id="micBtnIcon" class="text-xl">🎙️</span>
+              <span id="micBtnLabel">點擊開始語音翻譯</span>
+              <span id="micWave" class="hidden items-center gap-1 text-white">
+                <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+              </span>
+            </button>
+            <button onclick="runTranslation()" class="btn-3d btn-purple py-3.5 px-5 rounded-2xl font-black text-sm shrink-0">
+              翻譯 →
+            </button>
+          </div>
+          <div id="speechSupportWarn" class="hidden text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            提示：此瀏覽器不支援即時 Web Speech 辨識，請直接輸入文字，或改用 Chrome / Edge 獲得完整即時語音體驗。
+          </div>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="bg-gradient-to-br from-emerald-50 via-white to-violet-50 rounded-3xl border-2 border-emerald-200 shadow-sm p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">翻譯結果與語音學習卡</span>
+              <span id="engineBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">待翻譯</span>
+            </div>
+
+            <div id="translatedOutput" class="min-h-[88px] text-2xl font-black text-slate-800 leading-snug break-words">
+              <span class="text-slate-300 font-bold text-lg">說出或輸入一句話，馬上為你翻成多國語音 ✨</span>
+            </div>
+
+            <div id="phoneticOutput" class="hidden text-sm font-bold text-violet-700 bg-violet-100/70 px-3 py-2 rounded-xl"></div>
+            <div id="notesOutput" class="hidden text-xs font-bold text-slate-600 bg-white/90 border border-slate-200 px-3 py-2 rounded-xl"></div>
+
+            <!-- Breakdown Pills -->
+            <div id="breakdownContainer" class="hidden space-y-1.5">
+              <div class="text-[11px] font-extrabold text-slate-400">重點詞彙拆解</div>
+              <div id="breakdownList" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <!-- TTS & Translate-to-Learn Actions -->
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-100">
+            <button onclick="speakCurrentTranslation(1.0)" class="btn-3d btn-slate px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5">
+              🔊 朗讀 1.0x
+            </button>
+            <button onclick="speakCurrentTranslation(0.75)" class="btn-3d btn-slate px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5">
+              🐢 慢速 0.75x
+            </button>
+            <button id="savePhraseBtn" onclick="saveCurrentTranslation()"
+              class="btn-3d btn-amber ml-auto px-4 py-2 rounded-xl text-sm font-black flex items-center gap-1.5">
+              ⭐ 一鍵收藏 (+5 XP)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Streaming Subtitles Feed -->
+      <div id="streamFeedCard" class="hidden bg-slate-900 text-white rounded-3xl p-5 space-y-3 shadow-lg">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+            <span class="font-black text-sm tracking-wide">即時雙語串流字幕（停頓 0.7 秒自動翻譯）</span>
+          </div>
+          <button onclick="clearStreamFeed()" class="text-xs text-slate-400 hover:text-white font-bold">清除字幕</button>
+        </div>
+        <div id="streamFeedList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+          <div class="text-slate-400 text-sm">開啟上方「開始串流字幕」後，邊說話這裡會即時滾動雙語字幕...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PHRASE LIBRARY ==================== -->
+    <section id="tab-library" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-3xl border-2 border-slate-100 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div>
+          <h2 class="text-xl font-black text-slate-800">📚 我的「翻譯即學習」句庫</h2>
+          <p class="text-sm text-slate-500 font-medium">把日常語音翻譯收藏起來，一鍵啟動口說複習或生成 Kahoot 對戰題組！</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="startPracticeFromLibrary()" class="btn-3d btn-emerald px-4 py-2.5 rounded-2xl text-sm font-black">
+            🦉 複習句庫關卡
+          </button>
+          <button onclick="createDeckFromSelected()" class="btn-3d btn-purple px-4 py-2.5 rounded-2xl text-sm font-black">
+            🏆 勾選句轉成對戰題組
+          </button>
+        </div>
+      </div>
+
+      <!-- Guest Notice -->
+      <div id="libraryGuestBanner" class="hidden bg-amber-50 border-2 border-amber-200 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="font-black text-amber-900">目前為遊客模式</div>
+          <div class="text-sm text-amber-800">登入帳號即可永久保存收藏句庫、累積 XP 連勝並將句庫轉成 Kahoot 房間！</div>
+        </div>
+        <button onclick="loginDemoAccount()" class="btn-3d btn-amber px-4 py-2.5 rounded-2xl text-sm font-black">
+          🦊 一鍵體驗示範帳號（旅人小譯）
+        </button>
+      </div>
+
+      <!-- Filter Chips -->
+      <div id="libraryFilters" class="flex flex-wrap gap-2"></div>
+
+      <!-- Phrases Grid -->
+      <div id="phrasesGrid" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 3: DUOLINGO-STYLE PRACTICE ==================== -->
+    <section id="tab-practice" class="tab-panel hidden space-y-5">
+      <!-- Progress Header -->
+      <div class="bg-white rounded-3xl border-2 border-slate-100 p-4 flex items-center gap-4 shadow-sm">
+        <div class="flex-1">
+          <div class="flex items-center justify-between text-xs font-extrabold text-slate-500 mb-1.5">
+            <span id="practiceProgressLabel">關卡進度 1 / 4</span>
+            <span id="practiceModeBadge" class="text-emerald-600">🎙️ 雙軌口說評分模式</span>
+          </div>
+          <div class="h-3.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="practiceProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full transition-all duration-300" style="width: 25%"></div>
+          </div>
+        </div>
+        <button onclick="nextPracticeCard()" class="btn-3d btn-slate px-3.5 py-2 rounded-xl text-xs font-black shrink-0">
+          下一題 →
+        </button>
+      </div>
+
+      <!-- Main Practice Card -->
+      <div id="practiceCard" class="bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-6 space-y-5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span id="practiceLangBadge" class="px-3 py-1 rounded-full text-xs font-black bg-violet-100 text-violet-700">🇯🇵 日文口說挑戰</span>
+          <span id="practiceMasteryStars" class="text-amber-400 text-lg tracking-widest">★★☆☆☆</span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-sm font-bold text-slate-400">請說出（或選出）這句話的外語：</div>
+          <div id="practiceSourceText" class="text-xl font-black text-slate-800">載入中...</div>
+        </div>
+
+        <!-- Target Reference Box -->
+        <div id="practiceTargetBox" class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div id="practiceTargetText" class="text-2xl font-black text-emerald-900"></div>
+              <div id="practicePhonetic" class="text-sm font-bold text-emerald-700 mt-1"></div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="playPracticeTTS(1.0)" class="btn-3d btn-slate px-3 py-2 rounded-xl text-xs font-black">🔊 1.0x</button>
+              <button onclick="playPracticeTTS(0.75)" class="btn-3d btn-slate px-3 py-2 rounded-xl text-xs font-black">🐢 0.75x</button>
+            </div>
+          </div>
+          <div id="practiceNotes" class="text-xs font-bold text-emerald-800/80"></div>
+        </div>
+
+        <!-- SPEAKING MODE CONTROLS -->
+        <div id="practiceSpeakingArea" class="space-y-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="practiceMicBtn" onclick="togglePracticeSpeaking()"
+              class="relative btn-3d btn-emerald flex-1 py-4 px-6 rounded-2xl font-black text-lg flex items-center justify-center gap-3">
+              <span id="practiceMicIcon">🎙️</span>
+              <span id="practiceMicLabel">點擊開始跟讀錄音</span>
+            </button>
+            <button id="practiceAiEvalBtn" onclick="submitPracticeAudioToAI()" disabled
+              class="btn-3d btn-purple py-4 px-5 rounded-2xl font-black text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+              🤖 AI 音訊精評
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-400 font-bold">
+            <span>支援 Web Speech 即時快評 + MediaRecorder 錄音送 AI 精評</span>
+            <button onclick="toggleMuteMode()" class="text-violet-600 hover:underline">現在不方便開口？切換無麥模式</button>
+          </div>
+
+          <!-- Evaluation Feedback Box -->
+          <div id="practiceEvalResult" class="hidden rounded-2xl border-2 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div id="evalScoreCircle" class="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl text-white bg-emerald-500 shadow">
+                  0
+                </div>
+                <div>
+                  <div class="text-sm font-black text-slate-800" id="evalTitle">發音評分結果</div>
+                  <div class="text-xs font-bold text-slate-500">
+                    發音 <span id="evalPronScore">0</span> ・ 流暢度 <span id="evalFluencyScore">0</span> ・ <span id="evalEngineTag">quick-track</span>
+                  </div>
+                </div>
+              </div>
+              <button onclick="nextPracticeCard()" class="btn-3d btn-emerald px-4 py-2 rounded-xl text-sm font-black">繼續下一關 →</button>
+            </div>
+            <div class="text-xs font-bold text-slate-500">系統聽到：<span id="evalHeardText" class="text-slate-800"></span></div>
+            <div id="evalWordHighlights" class="flex flex-wrap gap-1.5"></div>
+            <div id="evalFeedbackZh" class="text-sm font-bold text-slate-700 bg-white/80 p-3 rounded-xl border border-slate-200"></div>
+          </div>
+        </div>
+
+        <!-- MUTE-FRIENDLY FALLBACK QUIZ AREA -->
+        <div id="practiceMuteArea" class="hidden space-y-3">
+          <div class="bg-violet-50 border-2 border-violet-200 rounded-2xl p-3 text-xs font-bold text-violet-700 flex items-center justify-between">
+            <span>🔇 已啟用「無麥克風降級模式」：聽語音並選出正確的外語翻譯</span>
+            <button onclick="playPracticeTTS(1.0)" class="underline">再聽一次</button>
+          </div>
+          <div id="practiceMuteOptions" class="grid sm:grid-cols-2 gap-3"></div>
+          <div id="practiceMuteFeedback" class="hidden p-3 rounded-2xl font-bold text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: KAHOOT LIVE ARENA ==================== -->
+    <section id="tab-arena" class="tab-panel hidden space-y-5">
+
+      <!-- ARENA HUB (Join or Create Room) -->
+      <div id="arenaHub" class="grid md:grid-cols-2 gap-5">
+        <!-- Guest / Player Join Card -->
+        <div class="bg-gradient-to-br from-violet-600 to-indigo-700 text-white rounded-3xl p-6 shadow-lg space-y-5">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-black tracking-wider mb-2">免登入即可開玩</span>
+            <h2 class="text-2xl font-black">🎮 加入對戰房間</h2>
+            <p class="text-violet-100 text-sm font-medium mt-1">輸入房主大螢幕上的 6 位數 PIN 碼，立刻加入多國語言搶答！</p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-violet-200 mb-1">6 位數房號（PIN）</label>
+              <input id="joinPinInput" type="text" maxlength="6" placeholder="例如：482910"
+                class="w-full rounded-2xl bg-white text-slate-900 font-black text-2xl tracking-[0.25em] text-center py-3 px-4 outline-none focus:ring-4 focus:ring-amber-300" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-violet-200 mb-1">你的對戰暱稱</label>
+              <input id="joinNickInput" type="text" maxlength="16" placeholder="輸入暱稱（如：語言小霸王）"
+                class="w-full rounded-2xl bg-white/95 text-slate-900 font-bold py-3 px-4 outline-none focus:ring-4 focus:ring-amber-300" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-violet-200 mb-1.5">選擇頭像</label>
+              <div id="avatarPicker" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <button onclick="joinArenaRoom()" class="btn-3d btn-amber w-full py-3.5 rounded-2xl font-black text-lg text-slate-900">
+              ⚡ 立即加入對戰！
+            </button>
+          </div>
+        </div>
+
+        <!-- Host Create Room Card -->
+        <div class="bg-white rounded-3xl border-2 border-slate-100 p-6 shadow-sm space-y-4">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black tracking-wider mb-2">大螢幕主持模式</span>
+            <h2 class="text-2xl font-black text-slate-800">👑 建立 Kahoot 對戰房</h2>
+            <p class="text-slate-500 text-sm font-medium mt-1">選擇系統題庫或你的個人收藏題組，邀請同學與好友同樂！</p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-500 mb-1">選擇對戰題組</label>
+              <select id="deckSelect" class="w-full rounded-2xl bg-slate-50 border-2 border-slate-200 py-3 px-3.5 font-bold text-sm outline-none focus:border-violet-500"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-extrabold text-slate-500 mb-1">每題限時</label>
+                <select id="roomTimeLimit" class="w-full rounded-2xl bg-slate-50 border-2 border-slate-200 py-2.5 px-3 font-bold text-sm">
+                  <option value="12">12 秒（極速）</option>
+                  <option value="15" selected>15 秒（標準）</option>
+                  <option value="20">20 秒（輕鬆）</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 bg-slate-50 border-2 border-slate-200 rounded-2xl px-3 py-2.5 w-full cursor-pointer">
+                  <input id="allowSpeakingCheck" type="checkbox" checked class="w-4 h-4 accent-violet-600" />
+                  <span class="text-xs font-extrabold text-slate-700">啟用語音口說題</span>
+                </label>
+              </div>
+            </div>
+
+            <button onclick="createArenaRoom()" class="btn-3d btn-purple w-full py-3.5 rounded-2xl font-black text-lg">
+              🚀 建立房間並取得 6 碼房號
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE ARENA STAGE (Host or Player Live View) -->
+      <div id="arenaStage" class="hidden space-y-5">
+        <!-- Room Top Status Bar -->
+        <div class="bg-slate-900 text-white rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+          <div class="flex items-center gap-3">
+            <span id="stageRoleBadge" class="px-3 py-1 rounded-xl bg-violet-600 font-black text-xs">HOST 房主</span>
+            <div>
+              <div id="stageDeckTitle" class="font-black text-base">題組名稱</div>
+              <div class="text-xs text-slate-400 font-bold">
+                房號 PIN：<span id="stageRoomCode" class="text-amber-400 text-sm tracking-widest font-black">000000</span>
+                ・ 玩家：<span id="stagePlayerCount">0</span> 人
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="openSimPlayerBtn" onclick="openPlayerTab()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-xl text-xs font-black">
+              ➕ 開新分頁模擬玩家加入
+            </button>
+            <button onclick="leaveArenaRoom()" class="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-bold">
+              離開房間
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Stage Content -->
+        <div id="stageBody"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t-2 border-slate-100 px-2 py-2 grid grid-cols-4 gap-1">
+    <button data-nav="translate" onclick="switchTab('translate')" class="nav-btn-m flex flex-col items-center py-1.5 rounded-2xl text-[11px] font-black">
+      <span class="text-lg">🎙️</span><span>翻譯</span>
+    </button>
+    <button data-nav="library" onclick="switchTab('library')" class="nav-btn-m flex flex-col items-center py-1.5 rounded-2xl text-[11px] font-black">
+      <span class="text-lg">📚</span><span>句庫</span>
+    </button>
+    <button data-nav="practice" onclick="switchTab('practice')" class="nav-btn-m flex flex-col items-center py-1.5 rounded-2xl text-[11px] font-black">
+      <span class="text-lg">🦉</span><span>口說</span>
+    </button>
+    <button data-nav="arena" onclick="switchTab('arena')" class="nav-btn-m flex flex-col items-center py-1.5 rounded-2xl text-[11px] font-black">
+      <span class="text-lg">🏆</span><span>競技場</span>
+    </button>
+  </nav>
+
+  <!-- Hybrid Auth Modal -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl border-2 border-slate-100">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-slate-800">🦊 VoxLingo 帳號中心</h3>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-600 font-black text-xl">✕</button>
+      </div>
+
+      <div id="authLoggedInBox" class="hidden space-y-4">
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 flex items-center gap-3">
+          <div id="modalAvatar" class="text-4xl">🦊</div>
+          <div>
+            <div id="modalUserName" class="font-black text-lg text-slate-800"></div>
+            <div id="modalUserEmail" class="text-xs font-bold text-slate-500"></div>
+            <div class="text-xs font-black text-amber-600 mt-1">
+              🔥 連勝 <span id="modalStreak">0</span> 天 ・ ⚡ <span id="modalXp">0</span> XP
+            </div>
+          </div>
+        </div>
+        <button onclick="logoutUser()" class="btn-3d btn-coral w-full py-3 rounded-2xl font-black">
+          切換回遊客模式（登出）
+        </button>
+      </div>
+
+      <div id="authFormBox" class="space-y-4">
+        <button onclick="loginDemoAccount()" class="btn-3d btn-emerald w-full py-3.5 rounded-2xl font-black text-base">
+          ⚡ 一鍵登入示範帳號（旅人小譯・含內建句庫）
+        </button>
+
+        <div class="flex items-center gap-2 text-xs font-bold text-slate-400">
+          <div class="h-px bg-slate-200 flex-1"></div>
+          <span>或使用 Email 建立個人帳號</span>
+          <div class="h-px bg-slate-200 flex-1"></div>
+        </div>
+
+        <div class="space-y-3">
+          <input id="authEmailInput" type="email" placeholder="輸入你的 Email（如 leo@school.edu.tw）"
+            class="w-full rounded-2xl bg-slate-50 border-2 border-slate-200 py-3 px-4 font-bold text-sm outline-none focus:border-emerald-500" />
+          <input id="authNameInput" type="text" placeholder="顯示暱稱（新帳號選填）"
+            class="w-full rounded-2xl bg-slate-50 border-2 border-slate-200 py-3 px-4 font-bold text-sm outline-none focus:border-emerald-500" />
+          <button onclick="submitEmailLogin()" class="btn-3d btn-purple w-full py-3 rounded-2xl font-black">
+            登入 / 註冊
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-xl"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
